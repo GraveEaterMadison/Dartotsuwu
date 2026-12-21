@@ -156,6 +156,7 @@ class PlayerState extends ScreenState {
   String? _manualAudioTitle;
   String? _manualSubtitleLanguage;
   String? _manualSubtitleTitle;
+  bool _manualSubtitleExternal = false;
   bool _manualSubtitlesOff = false;
   late final mediaSession = PlayerMediaSession(this);
   TogetherController get together => find<TogetherController>();
@@ -875,6 +876,7 @@ class PlayerState extends ScreenState {
         manualAudioTitle: () => _manualAudioTitle,
         manualSubtitleLanguage: () => _manualSubtitleLanguage,
         manualSubtitleTitle: () => _manualSubtitleTitle,
+        manualSubtitleExternal: () => _manualSubtitleExternal,
         manualSubtitlesOff: () => _manualSubtitlesOff,
       ).run(chosen),
     );
@@ -1235,7 +1237,19 @@ class PlayerState extends ScreenState {
         if (t.file != null && t.file!.isNotEmpty)
           CastSubtitle(t.file!, t.label ?? 'Subtitles'),
     ];
-    final wanted = settings.showSubtitle && chosen != null
+    final hasManualSubtitle =
+        _manualSubtitleLanguage != null || _manualSubtitleTitle != null;
+    final wanted = chosen == null || _manualSubtitlesOff
+        ? null
+        : hasManualSubtitle
+        ? (_manualSubtitleExternal
+              ? TrackSelector.preferredManualExternal(
+                  chosen,
+                  _manualSubtitleLanguage,
+                  _manualSubtitleTitle,
+                )
+              : null)
+        : settings.showSubtitle
         ? TrackSelector.preferredExternal(chosen, settings.subtitleLanguage)
         : null;
     final active = wanted == null
@@ -1443,12 +1457,19 @@ class PlayerState extends ScreenState {
     _manualSubtitleLanguage = _trackValue(track.language);
     _manualSubtitleTitle = _trackValue(track.title ?? track.label);
     _manualSubtitlesOff = false;
+    _manualSubtitleExternal = track.external;
+    _manualSubtitlesOff = false;
     await engine.chooseSubtitle(track.id);
   }
 
-  Future<void> addManualSubtitle(String uri, String label) async {
-    _manualSubtitleLanguage = null;
+  Future<void> addManualSubtitle(
+    String uri,
+    String label, {
+    String? language,
+  }) async {
+    _manualSubtitleLanguage = _trackValue(language);
     _manualSubtitleTitle = _trackValue(label);
+    _manualSubtitleExternal = true;
     _manualSubtitlesOff = false;
     await engine.addSubtitle(uri, label);
   }
@@ -1456,6 +1477,7 @@ class PlayerState extends ScreenState {
   Future<void> chooseSubtitlesOff() async {
     _manualSubtitleLanguage = null;
     _manualSubtitleTitle = null;
+    _manualSubtitleExternal = false;
     _manualSubtitlesOff = true;
     await engine.chooseSubtitle(null);
   }
