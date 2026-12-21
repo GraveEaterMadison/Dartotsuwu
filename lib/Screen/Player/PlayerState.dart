@@ -1460,7 +1460,7 @@ class PlayerState extends ScreenState {
     _manualSubtitleLanguage =
         track.language == 'auto' ? null : _trackValue(track.language);
     _manualSubtitleTitle = _trackValue(track.title ?? track.label);
-    _manualSubtitleExternal = track.external;
+    _manualSubtitleExternal = track.external || track.language == 'auto';
     _manualSubtitlesOff = false;
     await engine.chooseSubtitle(track.id);
   }
