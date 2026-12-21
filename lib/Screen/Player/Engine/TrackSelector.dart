@@ -161,7 +161,8 @@ class TrackSelector {
       (t) => t.title ?? t.label,
     );
 
-    if (manualSubtitleExternal && manualExternal != null) {
+    if (manualExternal != null &&
+        (manualSubtitleExternal || manualEmbedded == null)) {
       await _addExternal(manualExternal, manualSubtitleTitle ?? '');
       return;
     }
