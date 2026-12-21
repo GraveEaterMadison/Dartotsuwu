@@ -152,6 +152,11 @@ class PlayerState extends ScreenState {
   Disposer? _castPositionSub;
   Disposer? _castEndedSub;
   int _generation = 0;
+  String? _manualAudioLanguage;
+  String? _manualAudioTitle;
+  String? _manualSubtitleLanguage;
+  String? _manualSubtitleTitle;
+  bool _manualSubtitlesOff = false;
   late final mediaSession = PlayerMediaSession(this);
   TogetherController get together => find<TogetherController>();
   int _lastSave = -1;
@@ -866,6 +871,11 @@ class PlayerState extends ScreenState {
         engine,
         settings,
         () => _closed || generation != _generation,
+        manualAudioLanguage: () => _manualAudioLanguage,
+        manualAudioTitle: () => _manualAudioTitle,
+        manualSubtitleLanguage: () => _manualSubtitleLanguage,
+        manualSubtitleTitle: () => _manualSubtitleTitle,
+        manualSubtitlesOff: () => _manualSubtitlesOff,
       ).run(chosen),
     );
     unawaited(_verifyAudio(generation));
@@ -1410,6 +1420,44 @@ class PlayerState extends ScreenState {
         tag: 'PLAYER',
       );
     }
+  }
+
+  String? _trackValue(String? value) {
+    final text = value?.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  Future<void> chooseAudioTrack(PlayerTrack track) async {
+    _manualAudioLanguage = _trackValue(track.language);
+    _manualAudioTitle = _trackValue(track.title ?? track.label);
+    await engine.chooseAudio(track.id);
+  }
+
+  Future<void> addManualAudio(String uri, String label) async {
+    _manualAudioLanguage = null;
+    _manualAudioTitle = _trackValue(label);
+    await engine.addAudio(uri, label);
+  }
+
+  Future<void> chooseSubtitleTrack(PlayerTrack track) async {
+    _manualSubtitleLanguage = _trackValue(track.language);
+    _manualSubtitleTitle = _trackValue(track.title ?? track.label);
+    _manualSubtitlesOff = false;
+    await engine.chooseSubtitle(track.id);
+  }
+
+  Future<void> addManualSubtitle(String uri, String label) async {
+    _manualSubtitleLanguage = null;
+    _manualSubtitleTitle = _trackValue(label);
+    _manualSubtitlesOff = false;
+    await engine.addSubtitle(uri, label);
+  }
+
+  Future<void> chooseSubtitlesOff() async {
+    _manualSubtitleLanguage = null;
+    _manualSubtitleTitle = null;
+    _manualSubtitlesOff = true;
+    await engine.chooseSubtitle(null);
   }
 
   void setSpeed(double value) {

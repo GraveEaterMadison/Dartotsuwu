@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dartotsu_extension_bridge/Models/Video.dart' as v;
-
 import 'package:dartotsu_extension_bridge/toolkit.dart' as tk;
 
 import '../../../Logger.dart';
@@ -13,8 +12,22 @@ class TrackSelector {
   final PlayerEngine engine;
   final PlayerSettings settings;
   final bool Function() cancelled;
+  final String? Function() manualAudioLanguage;
+  final String? Function() manualAudioTitle;
+  final String? Function() manualSubtitleLanguage;
+  final String? Function() manualSubtitleTitle;
+  final bool Function() manualSubtitlesOff;
 
-  const TrackSelector(this.engine, this.settings, this.cancelled);
+  const TrackSelector(
+    this.engine,
+    this.settings,
+    this.cancelled, {
+    required this.manualAudioLanguage,
+    required this.manualAudioTitle,
+    required this.manualSubtitleLanguage,
+    required this.manualSubtitleTitle,
+    required this.manualSubtitlesOff,
+  });
 
   Future<void> run(v.Video video) async {
     try {
@@ -55,20 +68,56 @@ class TrackSelector {
           _Audio.file(f),
     ];
     if (all.isEmpty) return;
-    final priority = languageList(settings.audioLanguage);
-    final picked =
-        tk.pickTrack(
-          all,
-          priority,
-          language: (a) => a.language,
-          title: (a) => a.title,
-        ) ??
+
+    final manualAudioTitle = this.manualAudioTitle();
+    final manualAudioLanguage = this.manualAudioLanguage();
+    final manualLanguage = manualAudioLanguage == null
+        ? null
+        : tk.pickTrack(
+            all,
+            languageList(manualAudioLanguage!),
+            language: (a) => a.language,
+            title: (a) => a.title,
+          );
+    final manualTitle = _matchingTitle(
+      all,
+      manualAudioTitle,
+      (a) => a.title,
+    );
+    final configured = tk.pickTrack(
+      all,
+      languageList(settings.audioLanguage),
+      language: (a) => a.language,
+      title: (a) => a.title,
+    );
+    final titleLanguage = manualTitle?.language?.trim().toLowerCase();
+    final preferredLanguage = manualAudioLanguage?.trim().toLowerCase();
+    final titleMatchesLanguage =
+        manualTitle != null &&
+        (preferredLanguage == null || titleLanguage == preferredLanguage);
+    final picked = (titleMatchesLanguage ? manualTitle : null) ??
+        manualLanguage ??
+        manualTitle ??
+        configured ??
         (engine.activeAudio.value == null ? all.first : null);
     if (picked == null) return;
     final track = picked.track;
     if (track != null) return _useAudio(track);
     final file = picked.file!;
     await engine.addAudio(file.file!, file.label ?? '');
+  }
+
+  T? _matchingTitle<T>(
+    List<T> tracks,
+    String? wanted,
+    String? Function(T) titleOf,
+  ) {
+    final normalized = wanted?.trim().toLowerCase();
+    if (normalized == null || normalized.isEmpty) return null;
+    return tracks.where((t) {
+      final title = titleOf(t)?.trim().toLowerCase();
+      return title == normalized;
+    }).firstOrNull;
   }
 
   Future<void> _useAudio(PlayerTrack track) async {
@@ -83,16 +132,59 @@ class TrackSelector {
   ];
 
   Future<void> _subtitle(v.Video video) async {
-    if (!settings.showSubtitle) {
+    final manualSubtitlesOff = this.manualSubtitlesOff();
+    final manualSubtitleLanguage = this.manualSubtitleLanguage();
+    final manualSubtitleTitle = this.manualSubtitleTitle();
+    if (manualSubtitlesOff ||
+        (manualSubtitleLanguage == null &&
+            manualSubtitleTitle == null &&
+            !settings.showSubtitle)) {
       if (engine.activeSubtitle.value != null) {
         await engine.chooseSubtitle(null);
       }
       return;
     }
+
     final embedded = engine.subtitleTracks.value;
     final external = externalOf(video);
-    final priority = languageList(settings.subtitleLanguage);
-    for (final wanted in priority) {
+
+    final manualExternal = _matchingTitle(
+      external,
+      manualSubtitleTitle,
+      (t) => t.label,
+    );
+    final manualEmbedded = _matchingTitle(
+      embedded,
+      manualSubtitleTitle,
+      (t) => t.title ?? t.label,
+    );
+    final embeddedLanguage = manualEmbedded?.language?.trim().toLowerCase();
+    final preferredSubtitleLanguage =
+        manualSubtitleLanguage?.trim().toLowerCase();
+    if (manualEmbedded != null &&
+        (preferredSubtitleLanguage == null ||
+            embeddedLanguage == preferredSubtitleLanguage)) {
+      await _useEmbedded(manualEmbedded);
+      return;
+    }
+
+    for (final wanted in languageList(manualSubtitleLanguage ?? '')) {
+      final outside = _external(external, wanted);
+      if (outside != null) return _addExternal(outside, wanted);
+      final inside = pickTrack(embedded, [wanted], avoidSigns: true);
+      if (inside != null) return _useEmbedded(inside);
+    }
+
+    if (manualExternal != null) {
+      await _addExternal(manualExternal, manualSubtitleTitle ?? '');
+      return;
+    }
+    if (manualEmbedded != null) {
+      await _useEmbedded(manualEmbedded);
+      return;
+    }
+
+    for (final wanted in languageList(settings.subtitleLanguage)) {
       final outside = _external(external, wanted);
       if (outside != null) return _addExternal(outside, wanted);
       final inside = pickTrack(embedded, [wanted], avoidSigns: true);
@@ -160,7 +252,7 @@ class _Audio {
 
   const _Audio.file(v.Track this.file) : track = null;
 
-  String? get title => track?.title ?? file?.label;
+  String? get title => track?.title ?? track?.label ?? file?.label;
 
   String? get language => track?.language;
 }

@@ -388,7 +388,7 @@ Widget _tracksList(
           title: Text(getString.playerSubtitlesOff),
           selected: active == null,
           onTap: () {
-            unawaited(engine.chooseSubtitle(null));
+            unawaited(state.chooseSubtitlesOff());
             popPage(context);
           },
         ),
@@ -409,7 +409,9 @@ Widget _tracksList(
           selected: active == t.id,
           onTap: () {
             unawaited(
-              audio ? engine.chooseAudio(t.id) : engine.chooseSubtitle(t.id),
+              audio
+                  ? state.chooseAudioTrack(t)
+                  : state.chooseSubtitleTrack(t),
             );
             popPage(context);
           },
@@ -425,8 +427,8 @@ Widget _tracksList(
           title: Text(t.label ?? t.file ?? ''),
           onTap: () {
             audio
-                ? engine.addAudio(t.file!, t.label ?? '')
-                : engine.addSubtitle(t.file!, t.label ?? '');
+                ? state.addManualAudio(t.file!, t.label ?? '')
+                : state.addManualSubtitle(t.file!, t.label ?? '');
             popPage(context);
           },
         ),
@@ -448,9 +450,9 @@ Widget _tracksList(
           final path = picked?.path;
           if (path == null) return;
           if (audio) {
-            await engine.addAudio(Uri.file(path).toString(), picked!.name);
+            await state.addManualAudio(Uri.file(path).toString(), picked!.name);
           } else {
-            await engine.addSubtitle(Uri.file(path).toString(), picked!.name);
+            await state.addManualSubtitle(Uri.file(path).toString(), picked!.name);
           }
           if (context.mounted) popPage(context);
         },

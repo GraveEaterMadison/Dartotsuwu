@@ -117,7 +117,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
     _downloading.value = subtitle.id;
     try {
       final path = await downloadOnlineSubtitle(subtitle);
-      await _state.engine.addSubtitle(Uri.file(path).toString(), subtitle.name);
+      await _state.addManualSubtitle(Uri.file(path).toString(), subtitle.name);
       if (mounted) popPage(context);
     } catch (e, st) {
       logError('OnlineSubtitleSheet', e, st, 'download failed');
