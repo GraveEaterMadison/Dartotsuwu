@@ -178,6 +178,8 @@ class TrackSelector {
       if (manualSubtitleExternal) {
         final outside = _external(external, wanted);
         if (outside != null) return _addExternal(outside, wanted);
+        final inside = pickTrack(embedded, [wanted], avoidSigns: true);
+        if (inside != null) return _useEmbedded(inside);
       } else {
         final inside = pickTrack(embedded, [wanted], avoidSigns: true);
         if (inside != null) return _useEmbedded(inside);
@@ -194,6 +196,9 @@ class TrackSelector {
     // A manual selection should not silently become a different subtitle.
     if ((manualSubtitleLanguage != null || manualSubtitleTitle != null) &&
         !settings.showSubtitle) {
+      if (engine.activeSubtitle.value != null) {
+        await engine.chooseSubtitle(null);
+      }
       return;
     }
 
