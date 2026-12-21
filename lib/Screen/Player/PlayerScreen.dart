@@ -1021,7 +1021,7 @@ class _PlayerPageState extends State<PlayerPage>
     final active = await _activeTrack('sid', engine.activeSubtitle.value);
     if (active != null) {
       _lastSubtitle = active;
-      unawaited(engine.chooseSubtitle(null));
+      unawaited(state.chooseSubtitlesOff());
       state.showHint(getString.off);
       return;
     }
@@ -1030,7 +1030,7 @@ class _PlayerPageState extends State<PlayerPage>
     final id = tracks.any((t) => t.id == _lastSubtitle)
         ? _lastSubtitle!
         : tracks.first.id;
-    unawaited(engine.chooseSubtitle(id));
+    unawaited(state.chooseSubtitleTrack(tracks.firstWhere((t) => t.id == id)));
     state.showHint(tracks.firstWhere((t) => t.id == id).label);
   }
 
@@ -1042,12 +1042,12 @@ class _PlayerPageState extends State<PlayerPage>
     final at = tracks.indexWhere((t) => t.id == active);
     if (at == tracks.length - 1) {
       _lastSubtitle = active;
-      unawaited(engine.chooseSubtitle(null));
+      unawaited(state.chooseSubtitlesOff());
       state.showHint(getString.off);
       return;
     }
     final next = tracks[at + 1];
-    unawaited(engine.chooseSubtitle(next.id));
+    unawaited(state.chooseSubtitleTrack(next));
     state.showHint(next.label);
   }
 
@@ -1058,7 +1058,7 @@ class _PlayerPageState extends State<PlayerPage>
     final active = await _activeTrack('aid', engine.activeAudio.value);
     final at = tracks.indexWhere((t) => t.id == active);
     final next = tracks[(at + 1) % tracks.length];
-    unawaited(engine.chooseAudio(next.id));
+    unawaited(state.chooseAudioTrack(next));
     state.showHint(next.label);
   }
 }
