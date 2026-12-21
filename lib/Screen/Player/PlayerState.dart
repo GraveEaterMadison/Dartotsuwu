@@ -1444,7 +1444,8 @@ class PlayerState extends ScreenState {
   }
 
   Future<void> chooseAudioTrack(PlayerTrack track) async {
-    _manualAudioLanguage = _trackValue(track.language);
+    _manualAudioLanguage =
+        track.language == 'auto' ? null : _trackValue(track.language);
     _manualAudioTitle = _trackValue(track.title ?? track.label);
     await engine.chooseAudio(track.id);
   }
