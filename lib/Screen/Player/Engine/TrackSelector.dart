@@ -186,10 +186,6 @@ class TrackSelector {
       }
     }
 
-    if (manualExternal != null) {
-      await _addExternal(manualExternal, manualSubtitleTitle ?? '');
-      return;
-    }
     if (manualEmbedded != null && !manualSubtitleExternal) {
       await _useEmbedded(manualEmbedded);
       return;
