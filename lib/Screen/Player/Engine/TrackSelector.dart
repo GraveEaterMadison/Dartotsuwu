@@ -16,6 +16,7 @@ class TrackSelector {
   final String? Function() manualAudioTitle;
   final String? Function() manualSubtitleLanguage;
   final String? Function() manualSubtitleTitle;
+  final bool Function() manualSubtitleExternal;
   final bool Function() manualSubtitlesOff;
 
   const TrackSelector(
@@ -26,6 +27,7 @@ class TrackSelector {
     required this.manualAudioTitle,
     required this.manualSubtitleLanguage,
     required this.manualSubtitleTitle,
+    required this.manualSubtitleExternal,
     required this.manualSubtitlesOff,
   });
 
@@ -75,7 +77,7 @@ class TrackSelector {
         ? null
         : tk.pickTrack(
             all,
-            languageList(manualAudioLanguage!),
+            languageList(manualAudioLanguage),
             language: (a) => a.language,
             title: (a) => a.title,
           );
@@ -135,6 +137,7 @@ class TrackSelector {
     final manualSubtitlesOff = this.manualSubtitlesOff();
     final manualSubtitleLanguage = this.manualSubtitleLanguage();
     final manualSubtitleTitle = this.manualSubtitleTitle();
+    final manualSubtitleExternal = this.manualSubtitleExternal();
     if (manualSubtitlesOff ||
         (manualSubtitleLanguage == null &&
             manualSubtitleTitle == null &&
@@ -147,7 +150,6 @@ class TrackSelector {
 
     final embedded = engine.subtitleTracks.value;
     final external = externalOf(video);
-
     final manualExternal = _matchingTitle(
       external,
       manualSubtitleTitle,
@@ -158,29 +160,46 @@ class TrackSelector {
       manualSubtitleTitle,
       (t) => t.title ?? t.label,
     );
-    final embeddedLanguage = manualEmbedded?.language?.trim().toLowerCase();
-    final preferredSubtitleLanguage =
-        manualSubtitleLanguage?.trim().toLowerCase();
-    if (manualEmbedded != null &&
-        (preferredSubtitleLanguage == null ||
-            embeddedLanguage == preferredSubtitleLanguage)) {
-      await _useEmbedded(manualEmbedded);
+
+    if (manualSubtitleExternal && manualExternal != null) {
+      await _addExternal(manualExternal, manualSubtitleTitle ?? '');
       return;
+    }
+    if (!manualSubtitleExternal && manualEmbedded != null) {
+      final language = manualSubtitleLanguage?.trim().toLowerCase();
+      final trackLanguage = manualEmbedded.language?.trim().toLowerCase();
+      if (language == null || language == trackLanguage) {
+        await _useEmbedded(manualEmbedded);
+        return;
+      }
     }
 
     for (final wanted in languageList(manualSubtitleLanguage ?? '')) {
-      final outside = _external(external, wanted);
-      if (outside != null) return _addExternal(outside, wanted);
-      final inside = pickTrack(embedded, [wanted], avoidSigns: true);
-      if (inside != null) return _useEmbedded(inside);
+      if (manualSubtitleExternal) {
+        final outside = _external(external, wanted);
+        if (outside != null) return _addExternal(outside, wanted);
+        final inside = pickTrack(embedded, [wanted], avoidSigns: true);
+        if (inside != null) return _useEmbedded(inside);
+      } else {
+        final inside = pickTrack(embedded, [wanted], avoidSigns: true);
+        if (inside != null) return _useEmbedded(inside);
+        final outside = _external(external, wanted);
+        if (outside != null) return _addExternal(outside, wanted);
+      }
     }
 
     if (manualExternal != null) {
       await _addExternal(manualExternal, manualSubtitleTitle ?? '');
       return;
     }
-    if (manualEmbedded != null) {
+    if (manualEmbedded != null && !manualSubtitleExternal) {
       await _useEmbedded(manualEmbedded);
+      return;
+    }
+
+    // A manual selection should not silently become a different subtitle.
+    if ((manualSubtitleLanguage != null || manualSubtitleTitle != null) &&
+        !settings.showSubtitle) {
       return;
     }
 
@@ -190,7 +209,7 @@ class TrackSelector {
       final inside = pickTrack(embedded, [wanted], avoidSigns: true);
       if (inside != null) return _useEmbedded(inside);
     }
-    if (engine.activeSubtitle.value != null) return;
+    if (!settings.showSubtitle || engine.activeSubtitle.value != null) return;
     final inside =
         embedded.where((t) => !labelIsSigns(t.label)).firstOrNull ??
         embedded.firstOrNull;
@@ -213,6 +232,22 @@ class TrackSelector {
       if (found != null) return found;
     }
     return null;
+  }
+
+  static v.Track? preferredManualExternal(
+    v.Video video,
+    String? language,
+    String? title,
+  ) {
+    final tracks = externalOf(video);
+    for (final wanted in languageList(language ?? '')) {
+      final found = _external(tracks, wanted);
+      if (found != null) return found;
+    }
+    final normalized = title?.trim().toLowerCase();
+    if (normalized == null || normalized.isEmpty) return null;
+    return tracks.where((t) => t.label?.trim().toLowerCase() == normalized)
+        .firstOrNull;
   }
 
   static v.Track? _external(List<v.Track> tracks, String wanted) {
