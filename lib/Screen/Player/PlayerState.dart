@@ -1239,19 +1239,23 @@ class PlayerState extends ScreenState {
     ];
     final hasManualSubtitle =
         _manualSubtitleLanguage != null || _manualSubtitleTitle != null;
-    final wanted = chosen == null || _manualSubtitlesOff
-        ? null
-        : hasManualSubtitle
-        ? (_manualSubtitleExternal
-              ? TrackSelector.preferredManualExternal(
-                  chosen,
-                  _manualSubtitleLanguage,
-                  _manualSubtitleTitle,
-                )
-              : null)
-        : settings.showSubtitle
-        ? TrackSelector.preferredExternal(chosen, settings.subtitleLanguage)
-        : null;
+    v.Track? wanted;
+    if (chosen != null && !_manualSubtitlesOff) {
+      if (hasManualSubtitle) {
+        if (_manualSubtitleExternal) {
+          wanted = TrackSelector.preferredManualExternal(
+            chosen,
+            _manualSubtitleLanguage,
+            _manualSubtitleTitle,
+          );
+        }
+      } else if (settings.showSubtitle) {
+        wanted = TrackSelector.preferredExternal(
+          chosen,
+          settings.subtitleLanguage,
+        );
+      }
+    }
     final active = wanted == null
         ? null
         : subs.indexWhere((s) => s.source == wanted.file);
@@ -1456,7 +1460,6 @@ class PlayerState extends ScreenState {
   Future<void> chooseSubtitleTrack(PlayerTrack track) async {
     _manualSubtitleLanguage = _trackValue(track.language);
     _manualSubtitleTitle = _trackValue(track.title ?? track.label);
-    _manualSubtitlesOff = false;
     _manualSubtitleExternal = track.external;
     _manualSubtitlesOff = false;
     await engine.chooseSubtitle(track.id);
