@@ -1457,7 +1457,8 @@ class PlayerState extends ScreenState {
   }
 
   Future<void> chooseSubtitleTrack(PlayerTrack track) async {
-    _manualSubtitleLanguage = _trackValue(track.language);
+    _manualSubtitleLanguage =
+        track.language == 'auto' ? null : _trackValue(track.language);
     _manualSubtitleTitle = _trackValue(track.title ?? track.label);
     _manualSubtitleExternal = track.external;
     _manualSubtitlesOff = false;
