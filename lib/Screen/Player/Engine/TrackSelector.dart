@@ -178,8 +178,6 @@ class TrackSelector {
       if (manualSubtitleExternal) {
         final outside = _external(external, wanted);
         if (outside != null) return _addExternal(outside, wanted);
-        final inside = pickTrack(embedded, [wanted], avoidSigns: true);
-        if (inside != null) return _useEmbedded(inside);
       } else {
         final inside = pickTrack(embedded, [wanted], avoidSigns: true);
         if (inside != null) return _useEmbedded(inside);
@@ -240,14 +238,18 @@ class TrackSelector {
     String? title,
   ) {
     final tracks = externalOf(video);
+    final normalized = title?.trim().toLowerCase();
+    final byTitle = normalized == null || normalized.isEmpty
+        ? null
+        : tracks
+              .where((t) => t.label?.trim().toLowerCase() == normalized)
+              .firstOrNull;
+    if (byTitle != null) return byTitle;
     for (final wanted in languageList(language ?? '')) {
       final found = _external(tracks, wanted);
       if (found != null) return found;
     }
-    final normalized = title?.trim().toLowerCase();
-    if (normalized == null || normalized.isEmpty) return null;
-    return tracks.where((t) => t.label?.trim().toLowerCase() == normalized)
-        .firstOrNull;
+    return null;
   }
 
   static v.Track? _external(List<v.Track> tracks, String wanted) {
