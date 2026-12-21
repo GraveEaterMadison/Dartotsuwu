@@ -120,7 +120,7 @@ class _OnlineSubtitleSheetState extends State<_OnlineSubtitleSheet> {
       await _state.addManualSubtitle(
         Uri.file(path).toString(),
         subtitle.name,
-        language: subtitleLanguageCode(subtitle.language),
+        language: _language.value,
       );
       if (mounted) popPage(context);
     } catch (e, st) {
