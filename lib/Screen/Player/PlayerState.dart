@@ -1242,13 +1242,11 @@ class PlayerState extends ScreenState {
     v.Track? wanted;
     if (chosen != null && !_manualSubtitlesOff) {
       if (hasManualSubtitle) {
-        if (_manualSubtitleExternal) {
-          wanted = TrackSelector.preferredManualExternal(
-            chosen,
-            _manualSubtitleLanguage,
-            _manualSubtitleTitle,
-          );
-        }
+        wanted = TrackSelector.preferredManualExternal(
+          chosen,
+          _manualSubtitleLanguage,
+          _manualSubtitleTitle,
+        );
       } else if (settings.showSubtitle) {
         wanted = TrackSelector.preferredExternal(
           chosen,
