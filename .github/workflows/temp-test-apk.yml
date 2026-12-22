@@ -1,0 +1,86 @@
+name: Temporary test APK release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Feature branch or commit to build"
+        required: true
+        default: "fix/preserve-manual-player-tracks"
+      release_tag:
+        description: "Existing test release tag"
+        required: true
+        default: "test-player-tracks-v1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          path: app
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Apply test-only Android identity
+        working-directory: app
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text()
+          old = 'applicationId = "ani.aayush262.dartotsu"'
+          new = 'applicationId = "ani.aayush262.dartotsu.test"'
+          if text.count(old) != 1:
+              raise SystemExit("Could not safely locate the Android applicationId")
+          gradle.write_text(text.replace(old, new, 1))
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          old = 'android:label="Dartotsu"'
+          new = 'android:label="Dartotsu Test"'
+          if text.count(old) != 1:
+              raise SystemExit("Could not safely locate the Android app label")
+          manifest.write_text(text.replace(old, new, 1))
+          PY
+
+      - name: Install Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build debug APK
+        working-directory: app
+        run: flutter build apk --debug
+
+      - name: Rename APK
+        working-directory: app
+        run: cp build/app/outputs/flutter-apk/app-debug.apk ../Dartotsu-Test.apk
+
+      - name: Attach APK to existing GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: Dartotsu Test – Manual Player Tracks
+          target_commitish: ${{ inputs.source_ref }}
+          prerelease: true
+          files: Dartotsu-Test.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
